@@ -270,6 +270,22 @@
       </p>
     </div>
 
+    <!-- CARD 7: Registrar — sealed roll (the real one) -->
+    <div class="card" style="--rot: 0.6deg; background: var(--card-cream);">
+      <div class="pin pin-left" style="background: var(--pin-green);"></div>
+      <h3>🎓 Registrar's Desk</h3>
+      <p>The wallet opens only for the roll number the registrar issued to
+         you. It is not printed in plain ink here — it is <b>sealed with the
+         canteen's motto</b>, the phrase the counter repeats on every reply.</p>
+      <div style="background:#f5f5f5; border:1px dashed #9e7e45; border-radius:4px; padding:8px 12px; margin-top:10px; font-family:monospace; font-size:13px; color:#3e2723; word-break:break-all;">
+        sealed roll → <b>VEQnNitjNVlY</b>
+      </div>
+      <p class="faded" style="font-size:12px; margin-top:8px;">
+        To unseal: base64-decode, then XOR each byte with the motto, and start
+        the wallet with the roll number you recover.
+      </p>
+    </div>
+
   </div>
 
   <div class="footer-note">

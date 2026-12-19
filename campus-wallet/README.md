@@ -10,8 +10,9 @@ play-credits**, but the **Golden Thali costs Rs 1000**. Its receipt carries a
 special note — and special thalis require both the manager's fresh countersign
 **and** the chef's word of the day.
 
-Register using your own roll number and find a way to obtain the Golden
-Thali's genuine receipt.
+The registrar has sealed your roll number and pinned it to the canteen
+notice board. Unseal it with the canteen's motto, register with the roll you
+recover, and find a way to obtain the Golden Thali's genuine receipt.
 
 The posted policies may not tell the whole story. The canteen is more than
 one counter — look around campus. Some receipts and flags found around the
