@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- Flag-checker test card, not a receipt:
+     CUJ{v13w_s0urc3_c4nn0t_c0unt3rs16n}. Please do not submit it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Campus Wallet — canteen API</title>
+<style>
+  body { font: 16px/1.5 Georgia, serif; margin: 0; background: #f7f3ea; color: #26211a; }
+  header { background: #8a3b12; color: #fff; padding: 24px 32px; }
+  header p { margin: 4px 0 0; font-style: italic; opacity: .85; }
+  h1 { font-size: 34px; margin: 0; }
+  main { max-width: 720px; margin: 0 auto; padding: 24px 32px 64px; }
+  h2 { font-size: 21px; border-bottom: 2px solid #d8c9a3; padding-bottom: 4px; margin-top: 36px; }
+  code { background: #efe6d0; padding: 1px 6px; border-radius: 4px; font-size: 14px; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid #d8c9a3; padding: 6px 10px; text-align: left; }
+  th { background: #efe6d0; }
+  .note { background: #fff7dc; border: 1px solid #e3c96a; padding: 10px 14px; border-radius: 6px; }
+  footer { border-top: 2px solid #d8c9a3; margin-top: 48px; padding-top: 12px; font-size: 14px; color: #6b5c48; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Campus Wallet</h1>
+  <p>Fresh food, fair prices, one queue.</p>
+</header>
+<main>
+
+<p><b>Welcome to the cashless canteen.</b> Every student starts with
+<b>Rs 100</b> in canteen play-credits. The menu:</p>
+
+<table>
+  <tr><th>Item</th><th>Price</th></tr>
+  <tr><td>chai</td><td>Rs 10</td></tr>
+  <tr><td>samosa</td><td>Rs 15</td></tr>
+  <tr><td>rajma-chawal</td><td>Rs 100</td></tr>
+  <tr><td>golden-thali</td><td>Rs 1000</td></tr>
+  <tr><td>diamond-thali — the manager's pride</td><td>Rs 10000</td></tr>
+</table>
+
+<p>Every new student may use the <code>FRESHER50</code> coupon once: half off
+one regular order. Coupons are consumed at purchase, are not returned, and
+are not valid on special thalis.</p>
+
+<div class="note">
+<b>Cancellation policy.</b> An order may be cancelled within 120 seconds.
+The refund is <i>the amount paid, rounded down to the nearest Rs 10, minus a
+Rs 10 kitchen fee</i>. The coupon does not come back. Refunds are limited to
+<b>2 per account per day</b>, and only <b>one cancellation may run at a time</b>.
+Special thalis are non-refundable.
+</div>
+
+<h2>The manager's desk</h2>
+<p>Special thalis need a <b>fresh, one-use manager countersign</b>. Ask at
+<code>POST /api/manager/approve</code>. The manager only signs when the till
+has enough <b>wet ink</b>; ink older than a minute does not count, and a
+signature dries after two minutes. Include the returned <code>approval</code>
+when placing the special order.</p>
+
+<p>Receipts list the item and status only — amounts are between you and the
+till. Check your balance at <code>/api/wallet</code>.</p>
+
+<h2>API</h2>
+<table>
+  <tr><th>Endpoint</th><th>What it does</th></tr>
+  <tr><td><code>POST /api/register</code></td><td>{roll, password} — new wallet (Rs 100)</td></tr>
+  <tr><td><code>POST /api/login</code></td><td>{roll, password} → bearer token</td></tr>
+  <tr><td><code>GET /api/menu</code></td><td>menu, coupon and policy text</td></tr>
+  <tr><td><code>GET /api/wallet</code></td><td>balance, coupon, refunds today</td></tr>
+  <tr><td><code>GET /api/orders</code></td><td>your last 50 receipts</td></tr>
+  <tr><td><code>POST /api/order</code></td><td>{item, coupon?, approval?} — place an order</td></tr>
+  <tr><td><code>POST /api/order/&lt;id&gt;/cancel</code></td><td>cancel within the window</td></tr>
+  <tr><td><code>GET /api/manager</code></td><td>the manager's office hours</td></tr>
+  <tr><td><code>POST /api/manager/approve</code></td><td>request a countersign</td></tr>
+</table>
+
+<p>Retired endpoints: <code>/api/refund/status</code>,
+<code>/api/receipt/&lt;id&gt;</code>, <code>/flag</code>. Staff should use
+<code>/api/admin</code>; students should not.</p>
+
+<p>All amounts are <b>canteen play-credits</b>. This is a sandbox for the
+campus security exercise; there is no real money. The Golden Thali's receipt
+carries a special note for whoever can afford it <i>and</i> obtain the
+manager's signature.</p>
+
+</main>
+<footer>
+Flag format: <code>CUJ{...}</code> — submit yours to the scoreboard.
+Report abuse to the canteen manager. Do not share tokens with the second
+years; they have eaten worse.
+</footer>
+</body>
+</html>
