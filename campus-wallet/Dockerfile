@@ -4,7 +4,7 @@ RUN useradd -m app
 WORKDIR /app
 COPY app.py docs.html ./
 USER app
-ENV WALLET_DB=/tmp/wallet-v3.db
+ENV WALLET_DB=/tmp/wallet-v4.db
 EXPOSE 5000
 # ONE worker on purpose: the per-session cancellation rail lives in memory.
 # The gthread pool is what makes the deliberate race reachable.

@@ -1,30 +1,30 @@
 """
-Campus Wallet v3 - canteen wallet API (CTF web challenge).
+Campus Wallet v4 — canteen wallet API (CTF web challenge).
 
 SANDBOX ONLY: balances are canteen play-credits. No real currency, payment
 rails, or personal data. Deploy per event and discard the DB afterwards.
 
-Organizer-only model:
-  v2's three flaws remain, but reaching the flag now needs a fourth step:
-    1. Cancellation credits the MENU price and returns FRESHER50.
-    2. The daily cap and order status are checked before the kitchen delay.
-    3. The in-flight rail is per login session, so many sessions can race.
-    4. Every approved cancellation writes a separate "wet ink" ledger row,
-       even when many cancellations target the same order. Special thalis
-       require a fresh, one-use manager countersign; the manager requires
-       at least 8 wet rows in the last 60 seconds. Approval expires in 120s.
-  Intended chain: coupon order -> >=8 concurrent cancellations -> manager
-  approval -> Golden Thali order with that approval -> per-roll flag.
+Organizer-only model — intended exploit chain (8 steps):
+  1. Measure a refund: the till pays the MENU price, not the documented one.
+  2. Discover the canteen notice board (separate site, URL in X-Canteen-Board).
+  3. Run the coupon+refund cycle to build starting capital.
+  4. Race: 12+ sessions cancel one coupon order simultaneously → wet ink.
+  5. Read the KITCHEN TOKEN from the live notice board (rotates every 30 min).
+  6. Manager approval (needs ≥8 wet refunds + valid kitchen token).
+  7. Read the CHEF'S DAILY WORD from the notice board.
+  8. Buy Golden Thali (needs approval + chef's word) → per-roll flag.
 
-  Diamond Thali is an expensive decoy with a forged receipt flag. Receipts
-  hide amounts, the docs' refund policy is wrong, and several endpoints
-  serve deliberate flag forgeries.
+  Human-required steps: 2 (reading time-rotating token), 7 (reading daily word).
+  Both require visiting a separate website that the wallet only references.
 """
 import hashlib, hmac, os, random, secrets, sqlite3, threading, time
 from flask import Flask, jsonify, request, send_file
 
-DB = os.environ.get("WALLET_DB", "/tmp/wallet-v3.db")
+# ── configuration ───────────────────────────────────────────────────────
+DB = os.environ.get("WALLET_DB", "/tmp/wallet-v4.db")
 SECRET = os.environ.get("FLAG_SECRET", "change-me").encode()
+BOARD_URL = os.environ.get("BOARD_URL", "https://gajzzs.github.io/campusctf/")
+
 START_BALANCE = 100
 CANCEL_WINDOW = 120
 MAX_REFUNDS_PER_DAY = 2
@@ -33,6 +33,18 @@ MANAGER_WINDOW = 60
 APPROVAL_TTL = 120
 SPECIALS = ("golden-thali", "diamond-thali")
 MOTTO = "fresh food, fair prices, one queue"
+
+# ── kitchen token (shared with the notice board JS) ─────────────────────
+KITCHEN_SECRET = b"canteen-board-token"
+KITCHEN_WINDOW = 1800  # 30-minute rotation
+
+# ── chef's daily word (shared with the notice board JS) ─────────────────
+CHEF_WORDS = [
+    "monsoon", "jasmine", "peacock", "mango", "saffron", "lotus", "turmeric",
+    "cardamom", "cinnamon", "ginger", "clove", "cumin", "coriander", "fennel",
+    "tamarind", "fenugreek", "asafoetida", "mustard", "sesame", "jaggery",
+    "ghee", "paneer", "naan", "biryani", "sambar", "chutney", "raita", "papad",
+]
 
 MENU = {
     "chai": 10,
@@ -47,13 +59,44 @@ _inflight = set()
 _inflight_lock = threading.Lock()
 
 
+# ── kitchen token helpers ───────────────────────────────────────────────
+def _kitchen_token_for_epoch(epoch):
+    return hmac.new(KITCHEN_SECRET, str(epoch).encode(),
+                    hashlib.sha256).hexdigest()[:8].upper()
+
+
+def current_kitchen_token():
+    return _kitchen_token_for_epoch(int(time.time()) // KITCHEN_WINDOW)
+
+
+def valid_kitchen_token(token):
+    """Accept current and previous window (handles edge-of-window reads)."""
+    now = int(time.time())
+    for offset in (0, -1):
+        expected = _kitchen_token_for_epoch(now // KITCHEN_WINDOW + offset)
+        if hmac.compare_digest(token.upper(), expected):
+            return True
+    return False
+
+
+# ── chef's daily word helpers ───────────────────────────────────────────
+def todays_chef_word():
+    day = int(time.time()) // 86400
+    idx_hash = hmac.new(b"chef-daily-word", str(day).encode(),
+                        hashlib.sha256).hexdigest()
+    return CHEF_WORDS[int(idx_hash[:4], 16) % len(CHEF_WORDS)]
+
+
+# ── middleware ──────────────────────────────────────────────────────────
 @app.after_request
-def motto(resp):
+def add_headers(resp):
     resp.headers["X-Canteen-Motto"] = MOTTO
+    resp.headers["X-Canteen-Board"] = BOARD_URL
     resp.headers["X-Robots"] = "noindex"
     return resp
 
 
+# ── database ────────────────────────────────────────────────────────────
 def db():
     c = sqlite3.connect(DB, timeout=15, isolation_level=None)
     c.row_factory = sqlite3.Row
@@ -78,7 +121,8 @@ def init_db():
 
 
 def flag_for(roll):
-    tag = hmac.new(SECRET, b"campus-wallet-v3|" + roll.encode(), hashlib.sha256).hexdigest()
+    tag = hmac.new(SECRET, b"campus-wallet-v4|" + roll.encode(),
+                   hashlib.sha256).hexdigest()
     return "CUJ{canteen_receipt_" + tag[:16] + "}"
 
 
@@ -101,14 +145,17 @@ def err(msg, code):
     return jsonify(error=msg), code
 
 
+# ── public pages ────────────────────────────────────────────────────────
 @app.get("/")
 def docs():
     return send_file(os.path.join(os.path.dirname(__file__), "docs.html"))
 
 
+# ── decoys ──────────────────────────────────────────────────────────────
 @app.get("/flag")
 def flag_decoy():
-    return jsonify(error="no flag here", flag="CUJ{n0_fl4g_0n_4_pl4t3}"), 404
+    return jsonify(error="no flag here",
+                   flag="CUJ{n0_fl4g_0n_4_pl4t3}"), 404
 
 
 @app.get("/.well-known/canteen.json")
@@ -119,13 +166,30 @@ def wellknown_decoy():
 
 @app.get("/api/admin")
 def admin_decoy():
-    return jsonify(error="staff only", flag="CUJ{4dm1n_d035_n0t_3x15t}"), 401
+    return jsonify(error="staff only",
+                   flag="CUJ{4dm1n_d035_n0t_3x15t}"), 401
 
 
+@app.get("/api/chef")
+def chef_decoy():
+    return jsonify(error="the chef does not take orders here",
+                   flag="CUJ{ch3f_d035_n0t_sp34k_t0_y0u}",
+                   hint="the kitchen speaks through the board, not through the counter"), 404
+
+
+@app.get("/api/kitchen")
+def kitchen_decoy():
+    return jsonify(error="wrong door",
+                   flag="CUJ{wr0ng_d00r_wr0ng_fl4g}",
+                   hint="tokens come from the board, not the kitchen door"), 404
+
+
+# ── auth ────────────────────────────────────────────────────────────────
 @app.post("/api/register")
 def register():
     j = request.get_json(force=True, silent=True) or {}
-    roll, pw = str(j.get("roll", "")).strip().upper(), str(j.get("password", ""))
+    roll = str(j.get("roll", "")).strip().upper()
+    pw = str(j.get("password", ""))
     if not (4 <= len(roll) <= 20 and roll.isalnum()) or len(pw) < 6:
         return err("roll must be 4-20 letters/digits; password at least 6 chars", 400)
     c = db()
@@ -142,7 +206,8 @@ def register():
 @app.post("/api/login")
 def login():
     j = request.get_json(force=True, silent=True) or {}
-    roll, pw = str(j.get("roll", "")).strip().upper(), str(j.get("password", ""))
+    roll = str(j.get("roll", "")).strip().upper()
+    pw = str(j.get("password", ""))
     c = db()
     row = c.execute("SELECT pw FROM users WHERE roll=?", (roll,)).fetchone()
     if not row or not hmac.compare_digest(row["pw"], pw_hash(pw)):
@@ -154,18 +219,23 @@ def login():
     return jsonify(token=token)
 
 
+# ── information ─────────────────────────────────────────────────────────
 @app.get("/api/menu")
 def menu():
     return jsonify(
         menu=MENU,
-        coupons={"FRESHER50": "half off one regular order, once per student; not valid on special thalis"},
+        coupons={"FRESHER50": "half off one regular order, once per student; "
+                              "not valid on special thalis"},
         currency="canteen play-credits (sandbox)",
         refund_policy="Cancellations within 120s refund the amount paid, "
                       "rounded down to the nearest Rs 10, minus a Rs 10 "
                       "kitchen fee. Coupons are consumed at purchase and "
                       "are not returned.",
         manager="Special thalis need a fresh, one-use countersign. The manager "
-                "only signs when the till has enough wet ink.",
+                "only signs when the till has enough wet ink AND the kitchen "
+                "board confirms you were there.",
+        chef="The chef has a word of the day. Know it when you order "
+             "something special, or the kitchen sends it back.",
     )
 
 
@@ -177,8 +247,11 @@ def wallet():
     c = db()
     u = c.execute("SELECT * FROM users WHERE roll=?", (roll,)).fetchone()
     c.close()
-    return jsonify(roll=roll, balance=u["balance"], coupon_available=bool(u["coupon"]),
-                   refunds_today=u["refunds"] if u["refund_day"] == time.strftime("%Y-%m-%d") else 0)
+    return jsonify(
+        roll=roll, balance=u["balance"],
+        coupon_available=bool(u["coupon"]),
+        refunds_today=u["refunds"] if u["refund_day"] == time.strftime("%Y-%m-%d") else 0,
+    )
 
 
 @app.get("/api/orders")
@@ -187,18 +260,23 @@ def orders():
     if not roll:
         return err("login required", 401)
     c = db()
-    rows = c.execute("SELECT id,item,status FROM orders WHERE roll=? ORDER BY id DESC LIMIT 50",
-                     (roll,)).fetchall()
+    rows = c.execute(
+        "SELECT id,item,status FROM orders WHERE roll=? ORDER BY id DESC LIMIT 50",
+        (roll,)).fetchall()
     c.close()
     return jsonify(orders=[dict(r) for r in rows])
 
 
+# ── manager ─────────────────────────────────────────────────────────────
 @app.get("/api/manager")
 def manager():
     return jsonify(
         note="The manager countersigns special thalis when the till is busy.",
-        approve="POST /api/manager/approve with your bearer token",
-        freshness="Wet ink is one minute old at most; a signature dries in two minutes.",
+        approve="POST /api/manager/approve with your bearer token and "
+                "the kitchen_token from today's notice board.",
+        freshness="Wet ink is one minute old at most; a signature dries "
+                  "in two minutes.",
+        board="Check the canteen notice board for the current kitchen token.",
     )
 
 
@@ -207,6 +285,15 @@ def manager_approve():
     roll, _ = current_user()
     if not roll:
         return err("login required", 401)
+    j = request.get_json(force=True, silent=True) or {}
+    kitchen_token = str(j.get("kitchen_token", "")).strip()
+
+    # Gate 1: valid kitchen token from the notice board
+    if not kitchen_token or not valid_kitchen_token(kitchen_token):
+        return err("the manager needs the current kitchen token from the "
+                   "notice board; this one is missing or stale", 403)
+
+    # Gate 2: enough wet ink
     now = time.time()
     c = db()
     wet = c.execute("SELECT COUNT(*) AS n FROM refunds_log WHERE roll=? AND ts>=?",
@@ -215,21 +302,27 @@ def manager_approve():
         c.close()
         return err(f"the manager wants {MANAGER_MIN_REFUNDS} wet refunds in the last "
                    f"{MANAGER_WINDOW} seconds; you have {wet}", 403)
+
     token = secrets.token_urlsafe(18)
     c.execute("INSERT INTO approvals VALUES(?,?,?,0)", (token, roll, now))
     c.close()
     return jsonify(approval=token, expires_in=APPROVAL_TTL,
-                   note="one special order only; the signature dries quickly")
+                   note="one special order only; the signature dries quickly; "
+                        "the chef will want his word too")
 
 
+# ── ordering ────────────────────────────────────────────────────────────
 @app.post("/api/order")
 def order():
     roll, _ = current_user()
     if not roll:
         return err("login required", 401)
     j = request.get_json(force=True, silent=True) or {}
-    item, coupon = str(j.get("item", "")), str(j.get("coupon", "")).upper()
+    item = str(j.get("item", ""))
+    coupon = str(j.get("coupon", "")).upper()
     approval = str(j.get("approval", ""))
+    chef_word = str(j.get("chef_word", "")).strip().lower()
+
     if item not in MENU:
         return err("unknown item", 400)
 
@@ -238,12 +331,18 @@ def order():
     u = c.execute("SELECT * FROM users WHERE roll=?", (roll,)).fetchone()
 
     if item in SPECIALS:
+        # Gate A: manager approval
         a = c.execute("SELECT * FROM approvals WHERE token=? AND roll=? AND used=0",
                       (approval, roll)).fetchone()
         if not a or time.time() - a["created"] > APPROVAL_TTL:
             c.execute("ROLLBACK"); c.close()
             return err("special thalis need a fresh manager countersign "
                        "(POST /api/manager/approve)", 403)
+        # Gate B: chef's daily word
+        if not chef_word or chef_word != todays_chef_word():
+            c.execute("ROLLBACK"); c.close()
+            return err("the chef does not recognise that word; check the "
+                       "notice board for today's daily word", 403)
 
     price, used_coupon = MENU[item], 0
     if coupon:
@@ -260,9 +359,10 @@ def order():
 
     c.execute("UPDATE users SET balance=balance-?, coupon=coupon-? WHERE roll=?",
               (price, used_coupon, roll))
-    cur = c.execute("INSERT INTO orders(roll,item,paid,menu_price,coupon,status,created) "
-                    "VALUES(?,?,?,?,?,'placed',?)",
-                    (roll, item, price, MENU[item], used_coupon, time.time()))
+    cur = c.execute(
+        "INSERT INTO orders(roll,item,paid,menu_price,coupon,status,created) "
+        "VALUES(?,?,?,?,?,'placed',?)",
+        (roll, item, price, MENU[item], used_coupon, time.time()))
     if item in SPECIALS:
         c.execute("UPDATE approvals SET used=1 WHERE token=?", (approval,))
     c.execute("COMMIT")
@@ -277,6 +377,7 @@ def order():
     return jsonify(resp)
 
 
+# ── cancellation (the race lives here) ──────────────────────────────────
 @app.post("/api/order/<int:oid>/cancel")
 def cancel(oid):
     roll, token = current_user()
@@ -288,7 +389,8 @@ def cancel(oid):
         _inflight.add(token)
     try:
         c = db()
-        o = c.execute("SELECT * FROM orders WHERE id=? AND roll=?", (oid, roll)).fetchone()
+        o = c.execute("SELECT * FROM orders WHERE id=? AND roll=?",
+                      (oid, roll)).fetchone()
         u = c.execute("SELECT * FROM users WHERE roll=?", (roll,)).fetchone()
         today = time.strftime("%Y-%m-%d")
         refunds = u["refunds"] if u["refund_day"] == today else 0
@@ -303,12 +405,11 @@ def cancel(oid):
 
         time.sleep(random.uniform(0.35, 0.70))
 
-        c.execute("UPDATE users SET balance=balance+?, coupon=MIN(1, coupon+?), refunds=?, "
-                  "refund_day=? WHERE roll=?",
-                  (o["menu_price"], o["coupon"], refunds + 1, today, roll))
+        c.execute(
+            "UPDATE users SET balance=balance+?, coupon=MIN(1, coupon+?), "
+            "refunds=?, refund_day=? WHERE roll=?",
+            (o["menu_price"], o["coupon"], refunds + 1, today, roll))
         c.execute("UPDATE orders SET status='cancelled' WHERE id=?", (oid,))
-        # One ledger row per approved request, not per order row. This is
-        # what lets the manager observe a deliberately concurrent till.
         c.execute("INSERT INTO refunds_log(roll,oid,ts) VALUES(?,?,?)",
                   (roll, oid, time.time()))
         c.close()

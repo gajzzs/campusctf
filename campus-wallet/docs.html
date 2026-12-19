@@ -19,6 +19,7 @@
   th, td { border: 1px solid #d8c9a3; padding: 6px 10px; text-align: left; }
   th { background: #efe6d0; }
   .note { background: #fff7dc; border: 1px solid #e3c96a; padding: 10px 14px; border-radius: 6px; }
+  .board-ref { background: #e8f5e9; border-left: 4px solid #4caf50; padding: 8px 14px; margin: 16px 0; font-size: 14px; }
   footer { border-top: 2px solid #d8c9a3; margin-top: 48px; padding-top: 12px; font-size: 14px; color: #6b5c48; }
 </style>
 </head>
@@ -55,10 +56,19 @@ Special thalis are non-refundable.
 
 <h2>The manager's desk</h2>
 <p>Special thalis need a <b>fresh, one-use manager countersign</b>. Ask at
-<code>POST /api/manager/approve</code>. The manager only signs when the till
+<code>POST /api/manager/approve</code> with <code>kitchen_token</code> from
+today's board. The manager only signs when the till
 has enough <b>wet ink</b>; ink older than a minute does not count, and a
-signature dries after two minutes. Include the returned <code>approval</code>
-when placing the special order.</p>
+signature dries after two minutes.</p>
+
+<p>The <b>chef</b> also wants his daily word when you order something
+special — include it as <code>chef_word</code> with your order.</p>
+
+<div class="board-ref">
+📋 <b>Canteen Notice Board:</b> Daily kitchen tokens and the chef's word
+are posted on the university notice board. Check the board regularly —
+tokens rotate, and the chef changes his word every day.
+</div>
 
 <p>Receipts list the item and status only — amounts are between you and the
 till. Check your balance at <code>/api/wallet</code>.</p>
@@ -71,20 +81,21 @@ till. Check your balance at <code>/api/wallet</code>.</p>
   <tr><td><code>GET /api/menu</code></td><td>menu, coupon and policy text</td></tr>
   <tr><td><code>GET /api/wallet</code></td><td>balance, coupon, refunds today</td></tr>
   <tr><td><code>GET /api/orders</code></td><td>your last 50 receipts</td></tr>
-  <tr><td><code>POST /api/order</code></td><td>{item, coupon?, approval?} — place an order</td></tr>
+  <tr><td><code>POST /api/order</code></td><td>{item, coupon?, approval?, chef_word?}</td></tr>
   <tr><td><code>POST /api/order/&lt;id&gt;/cancel</code></td><td>cancel within the window</td></tr>
   <tr><td><code>GET /api/manager</code></td><td>the manager's office hours</td></tr>
-  <tr><td><code>POST /api/manager/approve</code></td><td>request a countersign</td></tr>
+  <tr><td><code>POST /api/manager/approve</code></td><td>{kitchen_token} — request a countersign</td></tr>
 </table>
 
 <p>Retired endpoints: <code>/api/refund/status</code>,
-<code>/api/receipt/&lt;id&gt;</code>, <code>/flag</code>. Staff should use
+<code>/api/receipt/&lt;id&gt;</code>, <code>/flag</code>,
+<code>/api/chef</code>, <code>/api/kitchen</code>. Staff should use
 <code>/api/admin</code>; students should not.</p>
 
 <p>All amounts are <b>canteen play-credits</b>. This is a sandbox for the
 campus security exercise; there is no real money. The Golden Thali's receipt
-carries a special note for whoever can afford it <i>and</i> obtain the
-manager's signature.</p>
+carries a special note for whoever can afford it, obtain the manager's
+signature, <i>and</i> know today's word.</p>
 
 </main>
 <footer>

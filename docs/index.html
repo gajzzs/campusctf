@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CUJ Canteen — Notice Board</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Patrick+Hand&family=Inter:wght@400;600&display=swap');
+
+  :root {
+    --cork: #c4a265;
+    --cork-dark: #9e7e45;
+    --pin-red: #d32f2f;
+    --pin-blue: #1565c0;
+    --pin-green: #2e7d32;
+    --pin-yellow: #f9a825;
+    --card-cream: #fffef5;
+    --card-yellow: #fff9c4;
+    --card-green: #e8f5e9;
+    --card-blue: #e3f2fd;
+    --card-pink: #fce4ec;
+    --card-orange: #fff3e0;
+    --shadow: rgba(0,0,0,.18);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background:
+      repeating-conic-gradient(var(--cork) 0% 25%, var(--cork-dark) 0% 50%) 0 0 / 8px 8px;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  .board {
+    max-width: 900px;
+    margin: 0 auto;
+    background:
+      repeating-conic-gradient(var(--cork) 0% 25%, transparent 0% 50%) 0 0 / 12px 12px,
+      linear-gradient(135deg, #c9a85c 0%, #b8944a 50%, #c9a85c 100%);
+    border: 12px solid #5d3a1a;
+    border-radius: 4px;
+    padding: 32px 24px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.35), inset 0 0 60px rgba(0,0,0,.08);
+    position: relative;
+  }
+
+  .board-title {
+    text-align: center;
+    font-family: 'Patrick Hand', cursive;
+    font-size: 32px;
+    color: #3e2723;
+    text-shadow: 1px 1px 0 rgba(255,255,255,.3);
+    margin-bottom: 24px;
+    letter-spacing: 1px;
+  }
+  .board-title span { font-size: 24px; display: block; opacity: .7; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+
+  .card {
+    background: var(--card-cream);
+    padding: 20px 18px 16px;
+    border-radius: 2px;
+    box-shadow: 2px 3px 8px var(--shadow);
+    position: relative;
+    transform: rotate(var(--rot, 0deg));
+    transition: transform .2s;
+  }
+  .card:hover { transform: rotate(0deg) scale(1.02); z-index: 2; }
+
+  .pin {
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    position: absolute;
+    top: -6px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.3);
+  }
+  .pin-left { left: 20px; }
+  .pin-right { right: 20px; }
+
+  .card h3 {
+    font-family: 'Patrick Hand', cursive;
+    font-size: 20px;
+    margin-bottom: 10px;
+    color: #3e2723;
+    border-bottom: 2px dashed #d8c9a3;
+    padding-bottom: 6px;
+  }
+
+  .card p, .card li {
+    font-size: 14px;
+    line-height: 1.6;
+    color: #4e342e;
+  }
+
+  /* ── kitchen token display ── */
+  .token-box {
+    background: #1a1a2e;
+    border: 3px solid #e94560;
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+    margin: 12px 0;
+    position: relative;
+    overflow: hidden;
+  }
+  .token-box::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px, rgba(255,255,255,.03) 2px, rgba(255,255,255,.03) 4px
+    );
+    pointer-events: none;
+  }
+  .token-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    color: #e94560;
+    margin-bottom: 8px;
+  }
+  .token-digits {
+    font-family: 'Courier New', monospace;
+    font-size: 36px;
+    font-weight: bold;
+    letter-spacing: 8px;
+    color: #0ff;
+    text-shadow: 0 0 10px rgba(0,255,255,.5), 0 0 20px rgba(0,255,255,.2);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* each digit rendered via CSS content to resist simple copy-paste */
+  .token-digits .d { font-size: 0; color: transparent; }
+  .token-digits .d::after { font-size: 36px; color: #0ff; }
+  .token-digits .n { font-size: 0; color: transparent; display: inline; width: 0; overflow: hidden; position: absolute; }
+  .token-timer {
+    font-size: 11px;
+    color: #888;
+    margin-top: 8px;
+  }
+
+  /* ── chef's word display ── */
+  .chef-word {
+    font-family: 'Caveat', cursive;
+    font-size: 32px;
+    font-weight: 700;
+    text-align: center;
+    color: #2e7d32;
+    padding: 12px;
+    background: linear-gradient(135deg, #f1f8e9, #e8f5e9);
+    border: 2px dashed #81c784;
+    border-radius: 8px;
+    margin: 10px 0;
+    letter-spacing: 3px;
+  }
+
+  /* ── lost & found decoy ── */
+  .lost-flag {
+    font-family: monospace;
+    font-size: 12px;
+    color: #999;
+    background: #f5f5f5;
+    padding: 4px 8px;
+    border-radius: 3px;
+    word-break: break-all;
+  }
+
+  .faded { opacity: .6; }
+  .strike { text-decoration: line-through; }
+
+  .footer-note {
+    text-align: center;
+    font-size: 12px;
+    color: #5d4037;
+    margin-top: 20px;
+    opacity: .6;
+    font-family: 'Patrick Hand', cursive;
+  }
+
+  @media (max-width: 600px) {
+    .board { padding: 20px 12px; border-width: 8px; }
+    .board-title { font-size: 24px; }
+    .token-digits, .token-digits .d::after { font-size: 28px; letter-spacing: 5px; }
+    .cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="board">
+  <div class="board-title">
+    🍽️ Central University Canteen 🍽️
+    <span>Daily Notice Board</span>
+  </div>
+
+  <div class="cards">
+
+    <!-- CARD 1: Kitchen Token (the real one) -->
+    <div class="card" style="--rot: -1.2deg; background: var(--card-cream);">
+      <div class="pin pin-left" style="background: var(--pin-red);"></div>
+      <h3>🔑 Kitchen Token</h3>
+      <p>Show this to the manager when requesting a countersign. It changes every 30 minutes.</p>
+      <div class="token-box">
+        <div class="token-label">Current Token</div>
+        <div class="token-digits" id="kitchen-token">loading...</div>
+        <div class="token-timer">refreshes in <span id="token-countdown">--:--</span></div>
+      </div>
+      <p class="faded" style="font-size:12px; margin-top:8px;">If the token has changed since you read it, read it again.</p>
+    </div>
+
+    <!-- CARD 2: Chef's Daily Word -->
+    <div class="card" style="--rot: 0.8deg; background: var(--card-green);">
+      <div class="pin pin-right" style="background: var(--pin-green);"></div>
+      <h3>👨‍🍳 Chef's Daily Word</h3>
+      <p>The chef asks for this word when you order a special thali. It changes every day at midnight UTC.</p>
+      <div class="chef-word" id="chef-word">loading...</div>
+      <p class="faded" style="font-size:12px; margin-top:6px;">Yesterday's word won't work today.</p>
+    </div>
+
+    <!-- CARD 3: Announcements (noise) -->
+    <div class="card" style="--rot: 1.5deg; background: var(--card-yellow);">
+      <div class="pin pin-left" style="background: var(--pin-blue);"></div>
+      <h3>📢 Announcements</h3>
+      <ul style="padding-left: 18px;">
+        <li>Canteen hours: 8 AM – 9 PM (kitchen closes at 8:30)</li>
+        <li><b>FRESHER50</b> coupon: one per student, regular items only</li>
+        <li class="strike faded">Staff discount code <code>STAFF25</code> discontinued</li>
+        <li>Golden Thali is back! Ask the manager for a countersign.</li>
+        <li>New: Diamond Thali for the truly ambitious 💎</li>
+        <li class="faded">Lost wallet? See lost &amp; found below.</li>
+      </ul>
+    </div>
+
+    <!-- CARD 4: Canteen Rules (more noise) -->
+    <div class="card" style="--rot: -0.5deg; background: var(--card-blue);">
+      <div class="pin pin-right" style="background: var(--pin-yellow);"></div>
+      <h3>📋 Canteen Rules</h3>
+      <ul style="padding-left: 18px;">
+        <li>Maximum 2 refunds per day per student</li>
+        <li>Cancellation within 120 seconds only</li>
+        <li>One cancellation at a time per token</li>
+        <li>Special thalis are non-refundable</li>
+        <li>No outside food beyond the counter</li>
+        <li>Keep your receipt — the manager may ask</li>
+      </ul>
+    </div>
+
+    <!-- CARD 5: Fake admin note (decoy) -->
+    <div class="card" style="--rot: 2deg; background: var(--card-pink);">
+      <div class="pin pin-left" style="background: var(--pin-red);"></div>
+      <h3>🔒 Staff Only</h3>
+      <p>Manager admin panel has moved to <code>/api/admin</code>. Use your staff token. <b>Do not share with students.</b></p>
+      <p style="font-size: 12px; color: #c62828; margin-top: 8px;">
+        Emergency kitchen override: <code>/api/kitchen/reset</code>
+      </p>
+    </div>
+
+    <!-- CARD 6: Lost & Found (decoy flag) -->
+    <div class="card" style="--rot: -1.8deg; background: var(--card-orange);">
+      <div class="pin pin-right" style="background: var(--pin-blue);"></div>
+      <h3>📦 Lost &amp; Found</h3>
+      <p>Found near table 7:</p>
+      <div class="lost-flag">CUJ{l0st_4nd_f0und_n0t_y0ur_fl4g}</div>
+      <p style="font-size: 12px; margin-top: 8px;" class="faded">
+        Also found: one blue notebook with "flag = CUJ{n0t3b00k_tr4p}" written inside.
+        Claim at the counter.
+      </p>
+    </div>
+
+  </div>
+
+  <div class="footer-note">
+    This board refreshes automatically. Flags posted here are lost property, not yours.
+  </div>
+</div>
+
+<script>
+// ── HMAC-SHA256 via Web Crypto (identical algorithm to the Flask server) ──
+
+const KITCHEN_SECRET = "canteen-board-token";
+const KITCHEN_WINDOW = 1800; // 30 minutes
+
+const CHEF_WORDS = [
+  "monsoon", "jasmine", "peacock", "mango", "saffron", "lotus", "turmeric",
+  "cardamom", "cinnamon", "ginger", "clove", "cumin", "coriander", "fennel",
+  "tamarind", "fenugreek", "asafoetida", "mustard", "sesame", "jaggery",
+  "ghee", "paneer", "naan", "biryani", "sambar", "chutney", "raita", "papad",
+];
+
+async function hmacSHA256(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw", enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false, ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return Array.from(new Uint8Array(sig))
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+async function computeKitchenToken() {
+  const epoch = Math.floor(Date.now() / 1000 / KITCHEN_WINDOW);
+  const hex = await hmacSHA256(KITCHEN_SECRET, String(epoch));
+  return hex.slice(0, 8).toUpperCase();
+}
+
+async function computeChefWord() {
+  const day = Math.floor(Date.now() / 1000 / 86400);
+  const hex = await hmacSHA256("chef-daily-word", String(day));
+  const idx = parseInt(hex.slice(0, 4), 16) % CHEF_WORDS.length;
+  return CHEF_WORDS[idx];
+}
+
+// ── render token with anti-scrape digits ──
+
+function renderToken(token) {
+  const el = document.getElementById('kitchen-token');
+  el.innerHTML = '';
+  const decoys = '0123456789ABCDEF';
+  for (let i = 0; i < token.length; i++) {
+    // Real digit via CSS ::after
+    const d = document.createElement('span');
+    d.className = 'd';
+    d.style.cssText = `--c:"${token[i]}"`;
+    d.setAttribute('data-v', token[i]);
+    d.textContent = decoys[Math.floor(Math.random() * 16)]; // invisible noise
+    el.appendChild(d);
+
+    // Inject invisible decoy between real chars
+    if (i < token.length - 1 && Math.random() > 0.4) {
+      const n = document.createElement('span');
+      n.className = 'n';
+      n.textContent = decoys[Math.floor(Math.random() * 16)];
+      el.appendChild(n);
+    }
+  }
+
+  // Set ::after content via dynamic style
+  document.querySelectorAll('.token-digits .d').forEach(d => {
+    d.style.setProperty('--char', `"${d.getAttribute('data-v')}"`);
+  });
+}
+
+// inject dynamic style for ::after rendering
+const style = document.createElement('style');
+style.textContent = `.token-digits .d::after { content: attr(data-v); }`;
+document.head.appendChild(style);
+
+// ── countdown timer ──
+
+function updateCountdown() {
+  const now = Math.floor(Date.now() / 1000);
+  const remaining = KITCHEN_WINDOW - (now % KITCHEN_WINDOW);
+  const min = Math.floor(remaining / 60);
+  const sec = remaining % 60;
+  document.getElementById('token-countdown').textContent =
+    `${String(min).padStart(2,'0')}:${String(sec).padStart(2,'0')}`;
+}
+
+// ── main update loop ──
+
+let lastEpoch = -1;
+
+async function update() {
+  const epoch = Math.floor(Date.now() / 1000 / KITCHEN_WINDOW);
+  if (epoch !== lastEpoch) {
+    lastEpoch = epoch;
+    const token = await computeKitchenToken();
+    renderToken(token);
+  }
+  updateCountdown();
+
+  const word = await computeChefWord();
+  document.getElementById('chef-word').textContent = '✦ ' + word + ' ✦';
+}
+
+update();
+setInterval(update, 1000);
+</script>
+
+</body>
+</html>

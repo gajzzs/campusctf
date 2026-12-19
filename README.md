@@ -26,14 +26,14 @@ chmod +x tawi
 
 The university canteen went cashless. You start with Rs 100 in play-credits,
 but the Golden Thali costs Rs 1000. Its receipt carries a flag — and special
-thalis need the manager's countersign.
+thalis need the manager's countersign **and** the chef's word of the day.
 
-Register with your roll number and find a way to afford the Golden Thali.
+The canteen is more than one counter. Look around campus.
 
 **Flag format:** `CUJ{...}`
 
 The challenge runs as a web service. See [`campus-wallet/README.md`](campus-wallet/README.md)
-for setup instructions, or use the URL provided by the organizer.
+for access, or use the URL provided by the organizer.
 
 ---
 

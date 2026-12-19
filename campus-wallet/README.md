@@ -7,14 +7,15 @@
 
 The university canteen has gone cashless. Every student receives **Rs 100 in
 play-credits**, but the **Golden Thali costs Rs 1000**. Its receipt carries a
-special note—and special thalis cannot be ordered without the canteen manager's
-fresh countersign.
+special note — and special thalis require both the manager's fresh countersign
+**and** the chef's word of the day.
 
-Register using your own roll number, explore the canteen service, and find a
-way to obtain the Golden Thali's genuine receipt.
+Register using your own roll number and find a way to obtain the Golden
+Thali's genuine receipt.
 
-The posted policies may not tell the whole story. Some receipts and flags
-found around the service are deliberate forgeries.
+The posted policies may not tell the whole story. The canteen is more than
+one counter — look around campus. Some receipts and flags found around the
+service are deliberate forgeries.
 
 ## Flag format
 
@@ -29,8 +30,8 @@ The flag is unique to your registered roll number.
 Open the challenge URL provided by the organizer:
 
 ```text
-http://<host>:5000/
+https://campus-wallet-mqwr.onrender.com/
 ```
 
-The page at `/` is the only in-game documentation. This challenge uses only
+The page at `/` is the in-game documentation. This challenge uses only
 sandboxed canteen play-credits; no real money or payment system is involved.
